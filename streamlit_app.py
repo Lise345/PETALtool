@@ -44,6 +44,12 @@ PLOT_FONT = "Inter, ui-sans-serif, system-ui, Segoe UI, sans-serif"
 DIMENSION_COLORS = {k: PALETTE[k.lower()] for k in ("Environmental", "Social", "Economic")}
 LOGO_SVG = APP_ROOT / "assets" / "petal_logo.svg"
 
+# Official profiles supplied by the PETAL developers.
+CONTACT_LINKS = {
+    "Lise Vermeersch": "https://www.linkedin.com/in/lise-vermeersch-00b718174/",
+    "Arjen Van de Walle": "https://www.linkedin.com/in/arjen-van-de-walle-a49950195/",
+}
+
 
 def render_official_logo() -> None:
     """Display the exact PETAL SVG supplied with the project, without substitutes."""
@@ -182,6 +188,16 @@ def inject_theme() -> None:
       .petal-assumption-box {border:1px solid var(--line);border-radius:16px;background:#fff;padding:1rem 1rem .85rem;margin:1rem 0 1.1rem;}
       .petal-assumption-box h4 {margin:.1rem 0 .25rem;font-size:1rem;}
       .petal-assumption-box p {margin:0;color:var(--muted);font-size:.84rem;line-height:1.55;}
+      .petal-about-hero {border:1px solid var(--line);border-radius:22px;
+          background:linear-gradient(115deg,#FFFFFF 0%,#FFFFFF 60%,#EAF8F0 100%);
+          padding:clamp(1.35rem,3vw,2.1rem);margin:.35rem 0 1.4rem;}
+      .petal-about-hero .kicker {font-size:.7rem;letter-spacing:.13em;font-weight:800;color:var(--deep-green);}
+      .petal-about-hero h1 {font-size:clamp(2rem,3.8vw,2.8rem);margin:.4rem 0 .45rem;line-height:1.16;}
+      .petal-about-hero p {margin:0;max-width:680px;color:var(--muted);line-height:1.65;font-size:1rem;}
+      .petal-people-mark {width:44px;height:44px;border-radius:13px;display:flex;align-items:center;
+          justify-content:center;font-size:.95rem;font-weight:800;color:#203229;}
+      .petal-about-intro {max-width:850px;line-height:1.7;color:#54514D;}
+      .petal-contact-note {font-size:.82rem;color:var(--muted);margin:1rem 0 0;}
 
       @media (min-width: 980px) {
           [data-testid="stSidebar"] {min-width:330px!important; max-width:330px!important;}
@@ -235,12 +251,29 @@ WORKFLOW_ICONS = [
 
 
 def _set_workflow_step(index: int) -> None:
-    """Single source of truth for navigation, from buttons or page transitions."""
+    """Single source of truth for the five assessment pages."""
     st.session_state.step_idx = max(0,min(int(index),len(WORKFLOW_STEPS)-1))
+    st.session_state.show_contact = False
 
 
 def _move_workflow_step(offset: int) -> None:
     _set_workflow_step(st.session_state.get("step_idx",0)+offset)
+
+
+def _set_contact_page(show: bool = True) -> None:
+    """Open/close the informational page without changing assessment progress."""
+    st.session_state.show_contact = show
+
+
+def render_contact_navigation() -> None:
+    st.markdown('<div class="petal-nav-heading">ABOUT</div>', unsafe_allow_html=True)
+    active = "active" if st.session_state.get("show_contact", False) else "idle"
+    with st.container(key=f"petal_nav_{active}_contact"):
+        st.button(
+            "About & contact", key="petal_nav_button_contact",
+            icon=":material/mail:", use_container_width=True,
+            on_click=_set_contact_page, args=(True,),
+        )
 
 
 def render_sidebar_navigation() -> None:
@@ -248,15 +281,16 @@ def render_sidebar_navigation() -> None:
     for category, indexes in (("DEFINE",(0,1)),("ASSESS",(2,3)),("EXPLORE",(4,))):
         st.markdown(f'<div class="petal-nav-heading">{category}</div>',unsafe_allow_html=True)
         for pos in indexes:
-            active = "active" if pos == index else "idle"
+            active = "active" if (pos == index and not st.session_state.get("show_contact", False)) else "idle"
             with st.container(key=f"petal_nav_{active}_{pos}"):
                 st.button(WORKFLOW_STEPS[pos],key=f"petal_nav_button_{pos}",
                           icon=WORKFLOW_ICONS[pos],use_container_width=True,
                           on_click=_set_workflow_step,args=(pos,))
-    # Position in the workflow, not a completion percentage.
-    width = (index+1)*100/len(WORKFLOW_STEPS)
-    st.markdown(f'<div class="petal-tiny-progress" aria-label="Current workflow page">'
-                f'<div style="width:{width:.0f}%"></div></div>',unsafe_allow_html=True)
+    # Contact is informational, not a sixth assessment step.
+    if not st.session_state.get("show_contact", False):
+        width = (index + 1) * 100 / len(WORKFLOW_STEPS)
+        st.markdown(f'<div class="petal-tiny-progress" aria-label="Current workflow page">'
+                    f'<div style="width:{width:.0f}%"></div></div>', unsafe_allow_html=True)
 
 TRL_TABLE = [
     {"level": 1, "actors": ["Technology developers", "External scientific experts"],
@@ -762,6 +796,83 @@ def render_landing():
             else:
                 st.caption("Add the example JSON in the assets folder to enable the download.")
 
+    st.divider()
+    cta_left, cta_right = st.columns([3, 1.5], vertical_alignment="center")
+    with cta_left:
+        st.markdown("**Questions or feedback about PETAL?**")
+    with cta_right:
+        st.button("About & contact", key="petal_landing_about_cta",
+                  icon=":material/arrow_forward:", use_container_width=True,
+                  on_click=_set_contact_page, args=(True,))
+
+
+def render_contact_page() -> None:
+    """Public information, available both with and without an active project."""
+    st.markdown(
+        '''<div class="petal-about-hero">
+            <div class="kicker">THE PEOPLE BEHIND PETAL</div>
+            <h1>About & contact</h1>
+            <p>We developed PETAL to help researchers discuss sustainability
+            while there is still room to change a technology.</p>
+        </div>''',
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("### Why this tool?")
+    st.markdown(
+        "At low Technology Readiness Levels, we often know too little for a full "
+        "Life Cycle Assessment, yet many important design choices are still open. "
+        "PETAL helps bring sustainability into those early discussions: identifying "
+        "potential impacts, making assumptions and knowledge gaps visible, and "
+        "exploring trade-offs between **environmental, social and economic sustainability**. "
+        "The goal is not quantitative precision, but a more informed discussion "
+        "while change is still possible."
+    )
+
+    st.markdown("### Our expertise")
+    st.markdown(
+        "PETAL brings together our complementary experience in **materials research** "
+        "and **sustainability assessment**, linking early-stage technology development "
+        "with broader sustainability considerations."
+    )
+
+    first, second = st.columns(2, gap="large")
+    with first:
+        with st.container(border=True):
+            st.markdown('<div class="petal-people-mark" style="background:#E4F8EC">LV</div>', unsafe_allow_html=True)
+            st.markdown("#### Lise Vermeersch")
+            st.write(
+                "Materials engineering and computational chemistry, with a focus on "
+                "sustainable polymers, molecular modelling and early-stage materials development."
+            )
+            st.link_button(
+                "Contact Lise on LinkedIn", CONTACT_LINKS["Lise Vermeersch"],
+                icon=":material/open_in_new:", use_container_width=True,
+            )
+    with second:
+        with st.container(border=True):
+            st.markdown('<div class="petal-people-mark" style="background:#FFF0DB">AV</div>', unsafe_allow_html=True)
+            st.markdown("#### Arjen Van de Walle")
+            st.write(
+                "Sustainability science and sustainable innovation, with a focus on "
+                "sustainability assessment, sustainable business models and digitalisation."
+            )
+            st.link_button(
+                "Contact Arjen on LinkedIn", CONTACT_LINKS["Arjen Van de Walle"],
+                icon=":material/open_in_new:", use_container_width=True,
+            )
+
+    st.markdown(
+        '<p class="petal-contact-note">Questions, feedback or interested in a guided PETAL session? '
+        'You can reach either of us through the LinkedIn profiles above. '
+        'LinkedIn may require a sign-in to send a message.</p>',
+        unsafe_allow_html=True,
+    )
+    st.divider()
+    return_label = "Back to assessment" if st.session_state.get("active_project") else "Back to homepage"
+    st.button(return_label, icon=":material/arrow_back:",
+              on_click=_set_contact_page, args=(False,))
+
 
 def bottom_nav(total_steps=len(WORKFLOW_STEPS)):
     """Two predictable actions: previous page and the specifically named next page."""
@@ -1162,6 +1273,8 @@ if "active_project" not in st.session_state:
     st.session_state.active_project: Optional[str] = None
 if "step_idx" not in st.session_state:
     st.session_state.step_idx = 0
+if "show_contact" not in st.session_state:
+    st.session_state.show_contact = False
 
 inject_theme()
 with st.sidebar:
@@ -1174,16 +1287,23 @@ with st.sidebar:
                     f'<span>TRL {current.trl} · {len(current.lifecycle_stages)} stages</span>'
                     '</div>',unsafe_allow_html=True)
         render_sidebar_navigation()
+        render_contact_navigation()
         st.divider()
         assumptions_sidebar_block(current)
         download_json_button(asdict(current),
                              f"{current.name.replace(' ','_')}.json","Download project JSON")
         if st.button("All projects",icon=":material/arrow_back:",use_container_width=True):
             st.session_state.active_project = None
+            st.session_state.show_contact = False
             st.rerun()
     else:
         st.markdown('<p class="petal-hint">Participatory sustainability assessment</p>',
                     unsafe_allow_html=True)
+        render_contact_navigation()
+
+if st.session_state.get("show_contact", False):
+    render_contact_page()
+    st.stop()
 
 if st.session_state.active_project is None:
     render_landing()
